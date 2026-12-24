@@ -13,12 +13,12 @@
     <meta http-equiv="Expires" content="0" />
     
     <!-- Manifest dengan cache busting -->
-    <link rel="manifest" href="site.webmanifest?v=2.1.1" />
+    <link rel="manifest" href="site.webmanifest?v=2.2.0" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
     
-    <title>CanvasPRO 2.1 - Cetak Profesional</title>
+    <title>CanvasPRO 2.2 - Cetak Profesional</title>
     
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -103,7 +103,9 @@
 <div class="container">
     <div class="layout-controls" role="group" aria-label="Jumlah gambar">
         <button class="layout-btn active" type="button" data-layout="2" aria-pressed="true">2 Gambar</button>
+        <button class="layout-btn" type="button" data-layout="3" aria-pressed="false">3 Gambar</button>
         <button class="layout-btn" type="button" data-layout="4" aria-pressed="false">4 Gambar</button>
+        <button class="layout-btn" type="button" data-layout="6" aria-pressed="false">6 Gambar</button>
     </div>
 
     <div class="canvas-wrapper" id="canvasWrapper">
@@ -136,20 +138,18 @@
         const W = 2400;
         const H2 = 1080;
         const H4 = 1785;
+        const H6 = 1785;
         canvas.width = W;
         canvas.height = H2;
 
         const border = 50;
         const gap = 25;
-        const imgWidth = (W - (border * 2) - gap) / 2;
         const imgHeight = 700;
-        const imgX = border;
-        const imgX2 = imgX + imgWidth + gap;
         
         const headerHeight = 250;
         const headerY = 20;
         const headerX = border;
-        const headerW = (2 * imgWidth) + gap;
+        const headerW = W - (border * 2);
         const headerGap = 40;
         
         const imgY = headerY + headerHeight + headerGap;
@@ -158,7 +158,7 @@
         const lineWidth = 8;
 
         let imgHeader = null;
-        const images = [null, null, null, null];
+        const images = [null, null, null, null, null, null];
         let layout = 2;
         let isRendering = false;
         let contextTarget = 0;
@@ -172,9 +172,14 @@
         let deferredPrompt = null;
 
         function getSlotPosition(index) {
+            const columns = layout === 3 || layout === 6 ? 3 : 2;
+            const imgWidth = (W - (border * 2) - (gap * (columns - 1))) / columns;
+            const column = index % columns;
+            const row = Math.floor(index / columns);
             return {
-                x: index % 2 === 0 ? imgX : imgX2,
-                y: imgY + (index >= 2 ? imgHeight + gap : 0)
+                x: border + column * (imgWidth + gap),
+                y: imgY + row * (imgHeight + gap),
+                width: imgWidth
             };
         }
 
@@ -234,7 +239,7 @@
                 overlay.className = 'click-overlay';
                 overlay.style.left = (position.x / scaleX) + 'px';
                 overlay.style.top = (position.y / scaleY) + 'px';
-                overlay.style.width = (imgWidth / scaleX) + 'px';
+                overlay.style.width = (position.width / scaleX) + 'px';
                 overlay.style.height = (imgHeight / scaleY) + 'px';
                 overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
 
@@ -272,7 +277,7 @@
                 const position = getSlotPosition(index);
                 overlay.style.left = (position.x / scaleX) + 'px';
                 overlay.style.top = (position.y / scaleY) + 'px';
-                overlay.style.width = (imgWidth / scaleX) + 'px';
+                overlay.style.width = (position.width / scaleX) + 'px';
                 overlay.style.height = (imgHeight / scaleY) + 'px';
                 overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
                 overlay.querySelector('.click-overlay-label').style.display = images[index] ? 'none' : 'block';
@@ -397,21 +402,21 @@
             for (let index = 0; index < layout; index++) {
                 const position = getSlotPosition(index);
                 if (images[index]) {
-                    drawImageAdaptive(ctx, images[index], position.x, position.y, imgWidth, imgHeight);
+                    drawImageAdaptive(ctx, images[index], position.x, position.y, position.width, imgHeight);
 
                     ctx.strokeStyle = '#000000';
                     ctx.lineWidth = lineWidth;
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     const strokeOffset = lineWidth / 2;
-                    roundRect(ctx, position.x + strokeOffset, position.y + strokeOffset, imgWidth - lineWidth, imgHeight - lineWidth, cornerRadius);
+                    roundRect(ctx, position.x + strokeOffset, position.y + strokeOffset, position.width - lineWidth, imgHeight - lineWidth, cornerRadius);
                     ctx.stroke();
                 } else {
                     ctx.save();
-                    roundRect(ctx, position.x, position.y, imgWidth, imgHeight, cornerRadius);
+                    roundRect(ctx, position.x, position.y, position.width, imgHeight, cornerRadius);
                     ctx.clip();
                     ctx.fillStyle = '#d9d9d9';
-                    ctx.fillRect(position.x, position.y, imgWidth, imgHeight);
+                    ctx.fillRect(position.x, position.y, position.width, imgHeight);
                     ctx.restore();
                 }
             }
@@ -518,7 +523,7 @@
         layoutButtons.forEach((button) => {
             button.addEventListener('click', () => {
                 layout = Number(button.dataset.layout);
-                canvas.height = layout === 2 ? H2 : H4;
+                canvas.height = layout === 2 || layout === 3 ? H2 : (layout === 6 ? H6 : H4);
                 contextTarget = 0;
                 layoutButtons.forEach((layoutButton) => {
                     const isActive = layoutButton === button;
@@ -593,7 +598,7 @@
         //  SERVICE WORKER & UPDATE - DIPERBAIKI
         // ============================================
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js?v=2.1.1', {
+            navigator.serviceWorker.register('./sw.js?v=2.2.0', {
                 scope: '/',
                 updateViaCache: 'none'  // Jangan cache SW
             }).then((registration) => {
@@ -674,7 +679,7 @@
                 hideInstallButton();
             }
             
-            console.log('✅ CanvasPRO 2.1 - HYBRID MULTI siap!');
+            console.log('✅ CanvasPRO 2.2 - HYBRID MULTI siap!');
             console.log('📸 Download: Format PNG sesuai ukuran kanvas');
         }
 

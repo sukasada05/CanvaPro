@@ -1,10 +1,10 @@
-# CanvasPRO 2.1
+# CanvasPRO 2.2
 
 **Aplikasi Template Cetak Profesional**
 
 ## Fitur
 - ✅ Header auto load dari folder `header/`
-- ✅ Pilihan layout 2 atau 4 gambar (klik area untuk upload)
+- ✅ Pilihan layout 2, 3, 4, atau 6 gambar (klik area untuk upload)
 - ✅ Cetak Pro 300 DPI (2400x1350px)
 - ✅ PWA Offline Support
 - ✅ Cloudflare Pages Ready
