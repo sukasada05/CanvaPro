@@ -47,6 +47,9 @@
             pointer-events: none;
             text-align: center;
         }
+        .layout-controls { display: flex; justify-content: center; gap: 10px; padding: 14px 15px 0; }
+        .layout-btn { padding: 9px 20px; border: 1px solid #176b32; border-radius: 8px; background: #fff; color: #176b32; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .layout-btn.active { background: #176b32; color: #fff; }
         .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px 0; justify-content: center; align-items: flex-end; }
         .btn-group { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 12px 0 8px 0; padding: 0 15px; }
         .btn { padding: 10px 24px; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.1s ease, color 0.1s ease; }
@@ -87,17 +90,24 @@
         @media (max-width: 600px) {
             body { padding: 5px; }
             .container { padding: 10px; border-radius: 8px; }
+            .layout-controls { padding-top: 4px; }
             .controls { flex-direction: column; align-items: stretch; }
             .btn-group { flex-direction: column; }
             .btn { width: 100%; justify-content: center; padding: 12px 20px; }
+            .layout-btn { flex: 1; }
         }
     </style>
 </head>
 <body>
 
 <div class="container">
+    <div class="layout-controls" role="group" aria-label="Jumlah gambar">
+        <button class="layout-btn active" type="button" data-layout="2" aria-pressed="true">2 Gambar</button>
+        <button class="layout-btn" type="button" data-layout="4" aria-pressed="false">4 Gambar</button>
+    </div>
+
     <div class="canvas-wrapper" id="canvasWrapper">
-        <canvas id="mainCanvas" width="2400" height="1350"></canvas>
+        <canvas id="mainCanvas" width="2400" height="1080"></canvas>
     </div>
 
     <input type="file" id="multiInput" accept="image/*" multiple />
@@ -124,9 +134,10 @@
         const canvasWrapper = document.getElementById('canvasWrapper');
 
         const W = 2400;
-        const H = 1080;
+        const H2 = 1080;
+        const H4 = 1785;
         canvas.width = W;
-        canvas.height = H;
+        canvas.height = H2;
 
         const border = 50;
         const gap = 25;
@@ -147,32 +158,31 @@
         const lineWidth = 8;
 
         let imgHeader = null;
-        let imgLeft = null;
-        let imgRight = null;
+        const images = [null, null, null, null];
+        let layout = 2;
         let isRendering = false;
-        let contextTarget = 'left';
+        let contextTarget = 0;
 
         const multiInput = document.getElementById('multiInput');
         const downloadBtn = document.getElementById('downloadBtn');
         const installBtn = document.getElementById('installBtn');
         const updateBtn = document.getElementById('updateBtn');
-        let overlayLeft = null;
-        let overlayRight = null;
+        const layoutButtons = document.querySelectorAll('.layout-btn');
+        let overlays = [];
         let deferredPrompt = null;
+
+        function getSlotPosition(index) {
+            return {
+                x: index % 2 === 0 ? imgX : imgX2,
+                y: imgY + (index >= 2 ? imgHeight + gap : 0)
+            };
+        }
 
         async function loadPastedImage(file) {
             try {
                 console.log('📷 Memuat gambar untuk area:', contextTarget);
                 const img = await loadImageFromFile(file);
-                const target = contextTarget || 'left';
-                
-                if (target === 'left') {
-                    imgLeft = img;
-                    console.log('✅ Gambar KIRI berhasil di-paste');
-                } else {
-                    imgRight = img;
-                    console.log('✅ Gambar KANAN berhasil di-paste');
-                }
+                images[contextTarget] = img;
                 renderCanvas();
             } catch (err) {
                 console.error('❌ Error paste:', err);
@@ -211,106 +221,62 @@
         //  CREATE CLICK OVERLAYS
         // ============================================
         function createOverlays() {
-            if (overlayLeft) overlayLeft.remove();
-            if (overlayRight) overlayRight.remove();
+            overlays.forEach((overlay) => overlay.remove());
+            overlays = [];
 
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
 
-            const leftX_px = imgX / scaleX;
-            const leftY_px = imgY / scaleY;
-            const leftW_px = imgWidth / scaleX;
-            const leftH_px = imgHeight / scaleY;
-            const rightX_px = imgX2 / scaleX;
+            for (let index = 0; index < layout; index++) {
+                const position = getSlotPosition(index);
+                const overlay = document.createElement('div');
+                overlay.className = 'click-overlay';
+                overlay.style.left = (position.x / scaleX) + 'px';
+                overlay.style.top = (position.y / scaleY) + 'px';
+                overlay.style.width = (imgWidth / scaleX) + 'px';
+                overlay.style.height = (imgHeight / scaleY) + 'px';
+                overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
 
-            // ========== OVERLAY KIRI ==========
-            overlayLeft = document.createElement('div');
-            overlayLeft.className = 'click-overlay';
-            overlayLeft.style.left = leftX_px + 'px';
-            overlayLeft.style.top = leftY_px + 'px';
-            overlayLeft.style.width = leftW_px + 'px';
-            overlayLeft.style.height = leftH_px + 'px';
-            overlayLeft.style.borderRadius = (cornerRadius / scaleX) + 'px';
+                const label = document.createElement('span');
+                label.className = 'click-overlay-label';
+                label.textContent = 'KLIK DISINI';
+                overlay.appendChild(label);
 
-            const leftLabel = document.createElement('span');
-            leftLabel.className = 'click-overlay-label';
-            leftLabel.textContent = 'KLIK DISINI';
-            overlayLeft.appendChild(leftLabel);
+                overlay.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    contextTarget = index;
+                    multiInput.dataset.target = String(index);
+                    multiInput.click();
+                });
+                overlay.addEventListener('mouseenter', () => {
+                    contextTarget = index;
+                });
 
-            overlayLeft.addEventListener('click', (e) => {
-                e.stopPropagation();
-                leftLabel.style.display = 'none';
-                contextTarget = 'left';
-                multiInput.dataset.target = 'left';
-                multiInput.click();
-                console.log('🖱️ Click kiri - target: left');
-            });
-
-            overlayLeft.addEventListener('mouseenter', () => {
-                contextTarget = 'left';
-            });
-
-            canvasWrapper.appendChild(overlayLeft);
-
-            // ========== OVERLAY KANAN ==========
-            overlayRight = document.createElement('div');
-            overlayRight.className = 'click-overlay';
-            overlayRight.style.left = rightX_px + 'px';
-            overlayRight.style.top = leftY_px + 'px';
-            overlayRight.style.width = leftW_px + 'px';
-            overlayRight.style.height = leftH_px + 'px';
-            overlayRight.style.borderRadius = (cornerRadius / scaleX) + 'px';
-
-            const rightLabel = document.createElement('span');
-            rightLabel.className = 'click-overlay-label';
-            rightLabel.textContent = 'KLIK DISINI';
-            overlayRight.appendChild(rightLabel);
-
-            overlayRight.addEventListener('click', (e) => {
-                e.stopPropagation();
-                rightLabel.style.display = 'none';
-                contextTarget = 'right';
-                multiInput.dataset.target = 'right';
-                multiInput.click();
-                console.log('🖱️ Click kanan - target: right');
-            });
-
-            overlayRight.addEventListener('mouseenter', () => {
-                contextTarget = 'right';
-            });
-
-            canvasWrapper.appendChild(overlayRight);
+                canvasWrapper.appendChild(overlay);
+                overlays.push(overlay);
+            }
         }
 
         function updateOverlays() {
-            if (!overlayLeft || !overlayRight) return;
+            if (overlays.length !== layout) {
+                createOverlays();
+                return;
+            }
 
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
 
-            const leftX_px = imgX / scaleX;
-            const leftY_px = imgY / scaleY;
-            const leftW_px = imgWidth / scaleX;
-            const leftH_px = imgHeight / scaleY;
-            const rightX_px = imgX2 / scaleX;
-
-            overlayLeft.style.left = leftX_px + 'px';
-            overlayLeft.style.top = leftY_px + 'px';
-            overlayLeft.style.width = leftW_px + 'px';
-            overlayLeft.style.height = leftH_px + 'px';
-            overlayLeft.style.borderRadius = (cornerRadius / scaleX) + 'px';
-
-            overlayRight.style.left = rightX_px + 'px';
-            overlayRight.style.top = leftY_px + 'px';
-            overlayRight.style.width = leftW_px + 'px';
-            overlayRight.style.height = leftH_px + 'px';
-            overlayRight.style.borderRadius = (cornerRadius / scaleX) + 'px';
-
-            overlayLeft.querySelector('.click-overlay-label').style.display = imgLeft ? 'none' : 'block';
-            overlayRight.querySelector('.click-overlay-label').style.display = imgRight ? 'none' : 'block';
-
+            overlays.forEach((overlay, index) => {
+                const position = getSlotPosition(index);
+                overlay.style.left = (position.x / scaleX) + 'px';
+                overlay.style.top = (position.y / scaleY) + 'px';
+                overlay.style.width = (imgWidth / scaleX) + 'px';
+                overlay.style.height = (imgHeight / scaleY) + 'px';
+                overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
+                overlay.querySelector('.click-overlay-label').style.display = images[index] ? 'none' : 'block';
+            });
         }
 
         // ============================================
@@ -405,7 +371,7 @@
             isRendering = true;
 
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, W, H);
+            ctx.fillRect(0, 0, W, canvas.height);
 
             if (imgHeader) {
                 ctx.save();
@@ -428,48 +394,26 @@
                 ctx.fillText('📁 Taruh file PNG di folder header/', headerX + headerW / 2, headerY + headerHeight / 2);
             }
 
-            const leftX = imgX;
-            const leftY = imgY;
-            const leftW = imgWidth;
-            const leftH = imgHeight;
-            const rightX = imgX2;
+            for (let index = 0; index < layout; index++) {
+                const position = getSlotPosition(index);
+                if (images[index]) {
+                    drawImageAdaptive(ctx, images[index], position.x, position.y, imgWidth, imgHeight);
 
-            if (imgLeft) {
-                drawImageAdaptive(ctx, imgLeft, leftX, leftY, leftW, leftH);
-
-                ctx.strokeStyle = '#000000';
-                ctx.lineWidth = lineWidth;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
-                const strokeOffset = lineWidth / 2;
-                roundRect(ctx, leftX + strokeOffset, leftY + strokeOffset, leftW - lineWidth, leftH - lineWidth, cornerRadius);
-                ctx.stroke();
-            } else {
-                ctx.save();
-                roundRect(ctx, leftX, leftY, leftW, leftH, cornerRadius);
-                ctx.clip();
-                ctx.fillStyle = '#d9d9d9';
-                ctx.fillRect(leftX, leftY, leftW, leftH);
-                ctx.restore();
-            }
-
-            if (imgRight) {
-                drawImageAdaptive(ctx, imgRight, rightX, leftY, leftW, leftH);
-
-                ctx.strokeStyle = '#000000';
-                ctx.lineWidth = lineWidth;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
-                const strokeOffset = lineWidth / 2;
-                roundRect(ctx, rightX + strokeOffset, leftY + strokeOffset, leftW - lineWidth, leftH - lineWidth, cornerRadius);
-                ctx.stroke();
-            } else {
-                ctx.save();
-                roundRect(ctx, rightX, leftY, leftW, leftH, cornerRadius);
-                ctx.clip();
-                ctx.fillStyle = '#d9d9d9';
-                ctx.fillRect(rightX, leftY, leftW, leftH);
-                ctx.restore();
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = lineWidth;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    const strokeOffset = lineWidth / 2;
+                    roundRect(ctx, position.x + strokeOffset, position.y + strokeOffset, imgWidth - lineWidth, imgHeight - lineWidth, cornerRadius);
+                    ctx.stroke();
+                } else {
+                    ctx.save();
+                    roundRect(ctx, position.x, position.y, imgWidth, imgHeight, cornerRadius);
+                    ctx.clip();
+                    ctx.fillStyle = '#d9d9d9';
+                    ctx.fillRect(position.x, position.y, imgWidth, imgHeight);
+                    ctx.restore();
+                }
             }
 
             isRendering = false;
@@ -492,7 +436,7 @@
         }
 
         function downloadPNG() {
-            if (!imgLeft && !imgRight) {
+            if (!images.slice(0, layout).some(Boolean)) {
                 showDownloadToast('Tambahkan gambar sebelum download.');
                 return;
             }
@@ -535,8 +479,7 @@
         }
 
         function clearImages() {
-            imgLeft = null;
-            imgRight = null;
+            images.fill(null);
             multiInput.value = '';
             renderCanvas();
         }
@@ -545,40 +488,46 @@
         //  HYBRID MULTI-SELECT HANDLER
         // ============================================
         multiInput.addEventListener('change', async (e) => {
-            const files = e.target.files;
-            const target = multiInput.dataset.target || 'left';
-            
-            if (files && files.length > 0) {
-                try {
-                    const file1 = files[0] || null;
-                    const file2 = files[1] || null;
-                    
-                    if (files.length === 1) {
-                        if (file1) {
-                            const img = await loadImageFromFile(file1);
-                            if (target === 'left') {
-                                imgLeft = img;
-                            } else {
-                                imgRight = img;
-                            }
-                        }
-                    } else {
-                        if (file1) {
-                            imgLeft = await loadImageFromFile(file1);
-                        }
-                        if (file2) {
-                            imgRight = await loadImageFromFile(file2);
-                        }
-                    }
-                    
-                    renderCanvas();
-                    
-                } catch (err) {
-                    console.error('❌ Gagal load gambar:', err);
+            const files = Array.from(e.target.files || []);
+            const target = Number(multiInput.dataset.target || contextTarget);
+
+            try {
+                if (!files.length) return;
+                if (files.length > layout) {
+                    showDownloadToast(`Pilih maksimal ${layout} gambar untuk layout ini.`);
+                    return;
                 }
+
+                if (files.length === 1) {
+                    images[target] = await loadImageFromFile(files[0]);
+                } else {
+                    for (let index = 0; index < files.length; index++) {
+                        images[index] = await loadImageFromFile(files[index]);
+                    }
+                }
+
+                renderCanvas();
+            } catch (err) {
+                console.error('❌ Gagal load gambar:', err);
+            } finally {
+                multiInput.value = '';
+                multiInput.dataset.target = '0';
             }
-            multiInput.value = '';
-            multiInput.dataset.target = 'left';
+        });
+
+        layoutButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                layout = Number(button.dataset.layout);
+                canvas.height = layout === 2 ? H2 : H4;
+                contextTarget = 0;
+                layoutButtons.forEach((layoutButton) => {
+                    const isActive = layoutButton === button;
+                    layoutButton.classList.toggle('active', isActive);
+                    layoutButton.setAttribute('aria-pressed', String(isActive));
+                });
+                renderCanvas();
+                createOverlays();
+            });
         });
         downloadBtn.addEventListener('click', downloadPNG);
 

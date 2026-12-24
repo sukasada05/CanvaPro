@@ -4,7 +4,7 @@
 
 ## Fitur
 - ✅ Header auto load dari folder `header/`
-- ✅ Upload Gambar 1 & 2 (klik area)
+- ✅ Pilihan layout 2 atau 4 gambar (klik area untuk upload)
 - ✅ Cetak Pro 300 DPI (2400x1350px)
 - ✅ PWA Offline Support
 - ✅ Cloudflare Pages Ready
