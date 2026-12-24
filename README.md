@@ -1,4 +1,4 @@
-# CanvasPRO 2.2
+# CanvasPRO 2.2.1
 
 **Aplikasi Template Cetak Profesional**
 

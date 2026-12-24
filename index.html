@@ -13,12 +13,12 @@
     <meta http-equiv="Expires" content="0" />
     
     <!-- Manifest dengan cache busting -->
-    <link rel="manifest" href="site.webmanifest?v=2.2.0" />
+    <link rel="manifest" href="site.webmanifest?v=2.2.1" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
     
-    <title>CanvasPRO 2.2 - Cetak Profesional</title>
+    <title>CanvasPRO 2.2.1 - Cetak Profesional</title>
     
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -158,7 +158,12 @@
         const lineWidth = 8;
 
         let imgHeader = null;
-        const images = [null, null, null, null, null, null];
+        const imagesByLayout = {
+            2: Array(2).fill(null),
+            3: Array(3).fill(null),
+            4: Array(4).fill(null),
+            6: Array(6).fill(null)
+        };
         let layout = 2;
         let isRendering = false;
         let contextTarget = 0;
@@ -170,6 +175,10 @@
         const layoutButtons = document.querySelectorAll('.layout-btn');
         let overlays = [];
         let deferredPrompt = null;
+
+        function getImages() {
+            return imagesByLayout[layout];
+        }
 
         function getSlotPosition(index) {
             const columns = layout === 3 || layout === 6 ? 3 : 2;
@@ -184,10 +193,12 @@
         }
 
         async function loadPastedImage(file) {
+            const targetLayout = layout;
+            const target = contextTarget;
             try {
-                console.log('📷 Memuat gambar untuk area:', contextTarget);
+                console.log('📷 Memuat gambar untuk area:', target);
                 const img = await loadImageFromFile(file);
-                images[contextTarget] = img;
+                imagesByLayout[targetLayout][target] = img;
                 renderCanvas();
             } catch (err) {
                 console.error('❌ Error paste:', err);
@@ -280,7 +291,7 @@
                 overlay.style.width = (position.width / scaleX) + 'px';
                 overlay.style.height = (imgHeight / scaleY) + 'px';
                 overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
-                overlay.querySelector('.click-overlay-label').style.display = images[index] ? 'none' : 'block';
+                overlay.querySelector('.click-overlay-label').style.display = getImages()[index] ? 'none' : 'block';
             });
         }
 
@@ -401,8 +412,8 @@
 
             for (let index = 0; index < layout; index++) {
                 const position = getSlotPosition(index);
-                if (images[index]) {
-                    drawImageAdaptive(ctx, images[index], position.x, position.y, position.width, imgHeight);
+                if (getImages()[index]) {
+                    drawImageAdaptive(ctx, getImages()[index], position.x, position.y, position.width, imgHeight);
 
                     ctx.strokeStyle = '#000000';
                     ctx.lineWidth = lineWidth;
@@ -441,7 +452,7 @@
         }
 
         function downloadPNG() {
-            if (!images.slice(0, layout).some(Boolean)) {
+            if (!getImages().some(Boolean)) {
                 showDownloadToast('Tambahkan gambar sebelum download.');
                 return;
             }
@@ -484,7 +495,7 @@
         }
 
         function clearImages() {
-            images.fill(null);
+            getImages().fill(null);
             multiInput.value = '';
             renderCanvas();
         }
@@ -495,19 +506,20 @@
         multiInput.addEventListener('change', async (e) => {
             const files = Array.from(e.target.files || []);
             const target = Number(multiInput.dataset.target || contextTarget);
+            const targetLayout = layout;
 
             try {
                 if (!files.length) return;
-                if (files.length > layout) {
-                    showDownloadToast(`Pilih maksimal ${layout} gambar untuk layout ini.`);
+                if (files.length > targetLayout) {
+                    showDownloadToast(`Pilih maksimal ${targetLayout} gambar untuk layout ini.`);
                     return;
                 }
 
                 if (files.length === 1) {
-                    images[target] = await loadImageFromFile(files[0]);
+                    imagesByLayout[targetLayout][target] = await loadImageFromFile(files[0]);
                 } else {
                     for (let index = 0; index < files.length; index++) {
-                        images[index] = await loadImageFromFile(files[index]);
+                        imagesByLayout[targetLayout][index] = await loadImageFromFile(files[index]);
                     }
                 }
 
@@ -598,7 +610,7 @@
         //  SERVICE WORKER & UPDATE - DIPERBAIKI
         // ============================================
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js?v=2.2.0', {
+            navigator.serviceWorker.register('./sw.js?v=2.2.1', {
                 scope: '/',
                 updateViaCache: 'none'  // Jangan cache SW
             }).then((registration) => {
@@ -679,7 +691,7 @@
                 hideInstallButton();
             }
             
-            console.log('✅ CanvasPRO 2.2 - HYBRID MULTI siap!');
+            console.log('✅ CanvasPRO 2.2.1 - HYBRID MULTI siap!');
             console.log('📸 Download: Format PNG sesuai ukuran kanvas');
         }
 
