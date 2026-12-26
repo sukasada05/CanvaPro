@@ -79,10 +79,21 @@ public class MainActivity extends Activity {
                     startActivityForResult(params.createIntent(), FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (ActivityNotFoundException exception) {
-                    fileChooserCallback = null;
-                    callback.onReceiveValue(null);
-                    Toast.makeText(MainActivity.this, "Tidak ada aplikasi untuk memilih gambar.", Toast.LENGTH_SHORT).show();
-                    return false;
+                    try {
+                        Intent fallbackIntent = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallbackIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                        fallbackIntent.setType("image/*");
+                        if (params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                            fallbackIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        }
+                        startActivityForResult(fallbackIntent, FILE_CHOOSER_REQUEST);
+                        return true;
+                    } catch (ActivityNotFoundException fallbackException) {
+                        fileChooserCallback = null;
+                        callback.onReceiveValue(null);
+                        Toast.makeText(MainActivity.this, "Tidak ada aplikasi untuk memilih gambar.", Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
                 }
             }
         });
@@ -102,12 +113,14 @@ public class MainActivity extends Activity {
         setContentView(webView);
         webView.requestApplyInsets();
 
-        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
-                return interceptAppAsset(request.getUrl());
-            }
-        });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    return interceptAppAsset(request.getUrl());
+                }
+            });
+        }
 
         webView.loadUrl("https://" + APP_HOST + "/index.html");
     }
