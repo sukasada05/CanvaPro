@@ -1,5 +1,5 @@
 const VERSION = '5.4';
-const CACHE_NAME = `canvaspro-${VERSION}`;
+const CACHE_NAME = `canvaspro-${VERSION}-jpeg`;
 
 const ASSETS = [
   './',

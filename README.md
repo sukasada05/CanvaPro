@@ -5,6 +5,7 @@
 ## Fitur
 - ✅ Header auto load dari folder `header/`
 - ✅ Pilihan layout 2, 3, 4, atau 6 gambar (klik area untuk upload)
+- ✅ Hasil download JPEG kualitas 85% agar ukuran file lebih ringan
 - ✅ Cetak Pro 300 DPI (2400x1350px)
 - ✅ PWA Offline Support
 - ✅ APK Android offline

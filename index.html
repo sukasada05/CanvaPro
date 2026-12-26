@@ -455,7 +455,7 @@
         }
 
         // ============================================
-        //  DOWNLOAD PNG SESUAI TAMPILAN KANVAS
+        //  DOWNLOAD JPEG SESUAI TAMPILAN KANVAS
         // ============================================
         const downloadToast = document.getElementById('downloadToast');
 
@@ -469,7 +469,7 @@
             }, 2200);
         }
 
-        function downloadPNG() {
+        function downloadJPEG() {
             if (!getImages().some(Boolean)) {
                 showDownloadToast('Tambahkan gambar sebelum download.');
                 return;
@@ -492,11 +492,11 @@
                 tempCtx.imageSmoothingQuality = 'high';
                 tempCtx.drawImage(canvas, 0, 0, newWidth, newHeight);
 
-                const imageData = tempCanvas.toDataURL('image/png');
+                const imageData = tempCanvas.toDataURL('image/jpeg', 0.85);
                 const downloadCounter = parseInt(localStorage.getItem('lapsitDownloadCounter') || '0', 10) + 1;
                 
                 const link = document.createElement('a');
-                link.download = `lapsit_${downloadCounter}.png`;
+                link.download = `lapsit_${downloadCounter}.jpg`;
                 link.href = imageData;
                 link.style.display = 'none';
                 document.body.appendChild(link);
@@ -567,7 +567,7 @@
                 createOverlays();
             });
         });
-        downloadBtn.addEventListener('click', downloadPNG);
+        downloadBtn.addEventListener('click', downloadJPEG);
 
         // ============================================
         //  PWA INSTALL LOGIC
