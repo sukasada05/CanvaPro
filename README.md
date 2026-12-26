@@ -1,4 +1,4 @@
-# CanvasPRO 5.1
+# CanvasPRO 5.2
 
 **Aplikasi Template Cetak Profesional**
 

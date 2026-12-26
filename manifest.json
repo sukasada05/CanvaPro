@@ -1,8 +1,8 @@
 {
-  "name": "CanvasPRO 5.1",
+  "name": "CanvasPRO 5.2",
   "short_name": "CanvasPRO",
   "description": "Aplikasi CanvasPro",
-  "start_url": "/?v=5.1",
+  "start_url": "/?v=5.2",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#CC0000",
