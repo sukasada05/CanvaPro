@@ -319,7 +319,18 @@
         async function loadHeader() {
             try {
                 console.log('🔍 Mencari header di folder header/ ...');
-                const possibleFiles = ['header.png', 'header-1.png', 'header.jpg'];
+                const possibleFiles = [
+                    'header.png',
+                    'header-1.png',
+                    'header.jpg',
+                    'header.jpeg',
+                    'header.JPG',
+                    'header.JPEG',
+                    'header-1.jpg',
+                    'header-1.jpeg',
+                    'header-1.JPG',
+                    'header-1.JPEG'
+                ];
                 for (const file of possibleFiles) {
                     try {
                         const imgResponse = await fetch(`./header/${file}`);
@@ -425,7 +436,7 @@
                 ctx.font = '32px Arial';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('📁 Taruh file PNG di folder header/', headerX + headerW / 2, headerY + headerHeight / 2);
+                ctx.fillText('📁 Taruh file PNG/JPG/JPEG di folder header/', headerX + headerW / 2, headerY + headerHeight / 2);
             }
 
             for (let index = 0; index < layout; index++) {

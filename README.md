@@ -18,3 +18,8 @@ Unduh APK terbaru dari halaman [Releases](https://github.com/sukasada05/CanvaPro
 Setiap push ke branch `main` juga menghasilkan APK di tab **Actions**. Tag versi `v*` akan membuat GitHub Release dengan APK terlampir.
 
 ## Struktur Folder
+
+Simpan gambar header di folder `header/` dengan salah satu nama berikut:
+`header.png`, `header-1.png`, `header.jpg`, `header.jpeg`, `header.JPG`,
+`header.JPEG`, `header-1.jpg`, `header-1.jpeg`, `header-1.JPG`, atau
+`header-1.JPEG`. Format PNG, JPG, dan JPEG didukung.
