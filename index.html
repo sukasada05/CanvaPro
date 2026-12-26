@@ -13,12 +13,12 @@
     <meta http-equiv="Expires" content="0" />
     
     <!-- Manifest dengan cache busting -->
-    <link rel="manifest" href="site.webmanifest?v=2.2.2" />
+    <link rel="manifest" href="site.webmanifest?v=5.1" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
     
-    <title>CanvasPRO 2.2.2 - Cetak Profesional</title>
+    <title>CanvasPRO 5.1 - Cetak Profesional</title>
     
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -615,7 +615,7 @@
         //  SERVICE WORKER & UPDATE - DIPERBAIKI
         // ============================================
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js?v=2.2.2', {
+            navigator.serviceWorker.register('./sw.js?v=5.1', {
                 scope: '/',
                 updateViaCache: 'none'  // Jangan cache SW
             }).then((registration) => {
@@ -696,7 +696,7 @@
                 hideInstallButton();
             }
             
-            console.log('✅ CanvasPRO 2.2.2 - HYBRID MULTI siap!');
+            console.log('✅ CanvasPRO 5.1 - HYBRID MULTI siap!');
             console.log('📸 Download: Format PNG sesuai ukuran kanvas');
         }
 
