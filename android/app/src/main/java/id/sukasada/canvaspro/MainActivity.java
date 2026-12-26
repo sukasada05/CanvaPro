@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
+import android.view.WindowInsets;
 import android.webkit.DownloadListener;
 import android.webkit.MimeTypeMap;
 import android.webkit.ServiceWorkerClient;
@@ -73,13 +75,8 @@ public class MainActivity extends Activity {
                     fileChooserCallback.onReceiveValue(null);
                 }
                 fileChooserCallback = callback;
-
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Pilih gambar"), FILE_CHOOSER_REQUEST);
+                    startActivityForResult(params.createIntent(), FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (ActivityNotFoundException exception) {
                     fileChooserCallback = null;
@@ -89,8 +86,21 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        int initialPaddingTop = webView.getPaddingTop();
+        webView.setOnApplyWindowInsetsListener((view, insets) -> {
+            int statusBarInset = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? insets.getInsets(WindowInsets.Type.statusBars()).top
+                    : insets.getSystemWindowInsetTop();
+            view.setPadding(
+                    view.getPaddingLeft(),
+                    initialPaddingTop + statusBarInset,
+                    view.getPaddingRight(),
+                    view.getPaddingBottom());
+            return insets;
+        });
         webView.setDownloadListener(createDownloadListener());
         setContentView(webView);
+        webView.requestApplyInsets();
 
         ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
             @Override

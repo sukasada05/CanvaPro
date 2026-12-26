@@ -1,4 +1,4 @@
-const VERSION = '5.2';
+const VERSION = '5.3';
 const CACHE_NAME = `canvaspro-${VERSION}-${Date.now()}`;
 
 const ASSETS = [
