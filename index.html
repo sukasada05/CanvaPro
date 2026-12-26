@@ -40,6 +40,10 @@
         .click-overlay:hover { 
             background: rgba(0,0,0,0.05); 
         }
+        .click-overlay:focus-visible {
+            outline: 3px solid #176b32;
+            outline-offset: -3px;
+        }
         .click-overlay-label {
             color: #555;
             font-size: 16px;
@@ -253,6 +257,9 @@
                 const position = getSlotPosition(index);
                 const overlay = document.createElement('div');
                 overlay.className = 'click-overlay';
+                overlay.setAttribute('role', 'button');
+                overlay.setAttribute('tabindex', '0');
+                overlay.setAttribute('aria-label', `Upload gambar ke slot ${index + 1}`);
                 overlay.style.left = (position.x / scaleX) + 'px';
                 overlay.style.top = (position.y / scaleY) + 'px';
                 overlay.style.width = (position.width / scaleX) + 'px';
@@ -269,6 +276,12 @@
                     contextTarget = index;
                     multiInput.dataset.target = String(index);
                     multiInput.click();
+                });
+                overlay.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        overlay.click();
+                    }
                 });
                 overlay.addEventListener('mouseenter', () => {
                     contextTarget = index;
@@ -515,22 +528,25 @@
 
             try {
                 if (!files.length) return;
-                if (files.length > targetLayout) {
-                    showDownloadToast(`Pilih maksimal ${targetLayout} gambar untuk layout ini.`);
+                const availableSlots = targetLayout - target;
+                if (!Number.isInteger(target) || target < 0 || availableSlots <= 0) {
+                    showDownloadToast('Pilih slot gambar yang valid.');
+                    return;
+                }
+                if (files.length > availableSlots) {
+                    showDownloadToast(`Slot ini dan setelahnya hanya tersedia ${availableSlots} tempat.`);
                     return;
                 }
 
-                if (files.length === 1) {
-                    imagesByLayout[targetLayout][target] = await loadImageFromFile(files[0]);
-                } else {
-                    for (let index = 0; index < files.length; index++) {
-                        imagesByLayout[targetLayout][index] = await loadImageFromFile(files[index]);
-                    }
-                }
+                const loadedImages = await Promise.all(files.map(loadImageFromFile));
+                loadedImages.forEach((image, index) => {
+                    imagesByLayout[targetLayout][target + index] = image;
+                });
 
                 renderCanvas();
             } catch (err) {
                 console.error('❌ Gagal load gambar:', err);
+                showDownloadToast('Gagal memuat gambar. Pilih file gambar lain.');
             } finally {
                 multiInput.value = '';
                 multiInput.dataset.target = '0';
