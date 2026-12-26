@@ -47,9 +47,13 @@
             pointer-events: none;
             text-align: center;
         }
-        .layout-controls { display: flex; justify-content: center; gap: 10px; padding: 14px 15px 0; }
-        .layout-btn { padding: 9px 20px; border: 1px solid #176b32; border-radius: 8px; background: #fff; color: #176b32; font-size: 14px; font-weight: 700; cursor: pointer; }
-        .layout-btn.active { background: #176b32; color: #fff; }
+        .layout-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: min(100%, 420px); margin: 0 auto; padding: 12px 15px 0; }
+        .layout-btn { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--layout-color); border-radius: 8px; background: #fff; color: var(--layout-color); font-size: 13px; font-weight: 700; cursor: pointer; }
+        .layout-btn[data-layout="2"] { --layout-color: #176b32; }
+        .layout-btn[data-layout="3"] { --layout-color: #2563eb; }
+        .layout-btn[data-layout="4"] { --layout-color: #d97706; }
+        .layout-btn[data-layout="6"] { --layout-color: #7c3aed; }
+        .layout-btn.active { background: var(--layout-color); color: #fff; }
         .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px 0; justify-content: center; align-items: flex-end; }
         .btn-group { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 12px 0 8px 0; padding: 0 15px; }
         .btn { padding: 10px 24px; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.1s ease, color 0.1s ease; }
@@ -94,7 +98,8 @@
             .controls { flex-direction: column; align-items: stretch; }
             .btn-group { flex-direction: column; }
             .btn { width: 100%; justify-content: center; padding: 12px 20px; }
-            .layout-btn { flex: 1; }
+            .layout-controls { gap: 6px; padding-right: 10px; padding-left: 10px; }
+            .layout-btn { padding: 7px 8px; font-size: 12px; }
         }
     </style>
 </head>
