@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
@@ -26,13 +27,18 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Locale;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1;
-    private static final int SAVE_IMAGE_REQUEST = 2;
+    private static final int CHOOSE_IMAGE_FOLDER_REQUEST = 2;
+    private static final String PREFERENCES_NAME = "canvaspro_preferences";
+    private static final String IMAGE_FOLDER_KEY = "image_folder_uri";
     private static final String APP_HOST = "appassets.androidplatform.net";
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
-    private byte[] pendingImageDownload;
+    private byte[] pendingImage;
+    private String pendingImageName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,6 +52,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        webView.addJavascriptInterface(new ImageFolderBridge(), "CanvasProAndroid");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -157,22 +164,128 @@ public class MainActivity extends Activity {
 
     private DownloadListener createDownloadListener() {
         return (url, userAgent, contentDisposition, mimeType, contentLength) -> {
-            if (!url.startsWith("data:image/png;base64,")) {
+            if (!url.startsWith("data:image/jpeg;base64,")) {
                 Toast.makeText(this, "Format unduhan tidak didukung.", Toast.LENGTH_SHORT).show();
                 return;
             }
             try {
-                pendingImageDownload = Base64.decode(url.substring(url.indexOf(',') + 1), Base64.DEFAULT);
-                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/png");
-                intent.putExtra(Intent.EXTRA_TITLE, "CanvasPRO.png");
-                startActivityForResult(intent, SAVE_IMAGE_REQUEST);
-            } catch (ActivityNotFoundException | IllegalArgumentException exception) {
-                pendingImageDownload = null;
+                pendingImage = Base64.decode(url.substring(url.indexOf(',') + 1), Base64.DEFAULT);
+                pendingImageName = "CanvasPRO.jpg";
+                runOnUiThread(this::saveImageOrChooseFolder);
+            } catch (IllegalArgumentException exception) {
+                pendingImage = null;
+                pendingImageName = null;
                 Toast.makeText(this, "Tidak dapat menyiapkan gambar untuk disimpan.", Toast.LENGTH_SHORT).show();
             }
         };
+    }
+
+    private final class ImageFolderBridge {
+        @JavascriptInterface
+        public void chooseWhatsAppFolder() {
+            runOnUiThread(() -> {
+                if (pendingImage != null) {
+                    Toast.makeText(MainActivity.this, "Penyimpanan gambar sedang berlangsung.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                launchFolderPicker();
+            });
+        }
+
+        @JavascriptInterface
+        public void saveImage(String dataUrl, String fileName) {
+            final byte[] image;
+            if (dataUrl == null || !dataUrl.startsWith("data:image/jpeg;base64,")
+                    || fileName == null || !fileName.matches("[A-Za-z0-9_.-]+\\.jpg")) {
+                notifyWebSaveResult(false, "Gambar tidak valid. Silakan coba lagi.");
+                return;
+            }
+            try {
+                image = Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), Base64.DEFAULT);
+            } catch (IllegalArgumentException exception) {
+                notifyWebSaveResult(false, "Tidak dapat menyiapkan gambar untuk disimpan.");
+                return;
+            }
+            runOnUiThread(() -> {
+                if (pendingImage != null) {
+                    notifyWebSaveResult(false, "Penyimpanan gambar sedang berlangsung.");
+                    return;
+                }
+                pendingImage = image;
+                pendingImageName = fileName;
+                saveImageOrChooseFolder();
+            });
+        }
+    }
+
+    private void saveImageOrChooseFolder() {
+        if (getSavedImageFolder() == null) {
+            launchFolderPicker();
+        } else {
+            saveImageToFolder();
+        }
+    }
+
+    private Uri getSavedImageFolder() {
+        String savedUri = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                .getString(IMAGE_FOLDER_KEY, null);
+        return savedUri == null ? null : Uri.parse(savedUri);
+    }
+
+    private void launchFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        Uri savedFolder = getSavedImageFolder();
+        if (savedFolder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.putExtra("android.provider.extra.INITIAL_URI", savedFolder);
+        }
+        try {
+            startActivityForResult(intent, CHOOSE_IMAGE_FOLDER_REQUEST);
+        } catch (ActivityNotFoundException exception) {
+            finishPendingImage(false, "Pemilih folder tidak tersedia di perangkat ini.");
+        }
+    }
+
+    private void saveImageToFolder() {
+        Uri treeUri = getSavedImageFolder();
+        if (treeUri == null || pendingImage == null || pendingImageName == null) {
+            finishPendingImage(false, "Pilih folder tujuan sebelum menyimpan gambar.");
+            return;
+        }
+        try {
+            String directoryId = android.provider.DocumentsContract.getTreeDocumentId(treeUri);
+            Uri directoryUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, directoryId);
+            Uri imageUri = android.provider.DocumentsContract.createDocument(
+                    getContentResolver(), directoryUri, "image/jpeg", pendingImageName);
+            if (imageUri == null) {
+                throw new IOException("Tidak dapat membuat file gambar.");
+            }
+            try (OutputStream output = getContentResolver().openOutputStream(imageUri, "w")) {
+                if (output == null) {
+                    throw new IOException("Tidak dapat membuka file gambar.");
+                }
+                output.write(pendingImage);
+            }
+            finishPendingImage(true, "Gambar tersimpan ke folder pilihan.");
+        } catch (IOException | IllegalArgumentException | SecurityException exception) {
+            finishPendingImage(false, "Gagal menyimpan. Pilih ulang folder WhatsApp lalu coba lagi.");
+        }
+    }
+
+    private void finishPendingImage(boolean success, String message) {
+        pendingImage = null;
+        pendingImageName = null;
+        if (webView != null) {
+            String escapedMessage = JSONObject.quote(message);
+            webView.evaluateJavascript(
+                    "window.onCanvasProSaveResult && window.onCanvasProSaveResult("
+                            + success + "," + escapedMessage + ");", null);
+        } else {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void notifyWebSaveResult(boolean success, String message) {
+        runOnUiThread(() -> finishPendingImage(success, message));
     }
 
     @Override
@@ -187,19 +300,28 @@ public class MainActivity extends Activity {
             return;
         }
 
-        if (requestCode == SAVE_IMAGE_REQUEST) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingImageDownload != null) {
-                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
-                    if (output == null) {
-                        throw new IOException("Tidak dapat membuka file tujuan.");
-                    }
-                    output.write(pendingImageDownload);
-                    Toast.makeText(this, "Gambar berhasil disimpan.", Toast.LENGTH_SHORT).show();
-                } catch (IOException exception) {
-                    Toast.makeText(this, "Gagal menyimpan gambar.", Toast.LENGTH_SHORT).show();
-                }
+        if (requestCode == CHOOSE_IMAGE_FOLDER_REQUEST) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                finishPendingImage(false, "Pemilihan folder dibatalkan.");
+                return;
             }
-            pendingImageDownload = null;
+            Uri treeUri = data.getData();
+            int takeFlags = data.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try {
+                getContentResolver().takePersistableUriPermission(treeUri, takeFlags);
+            } catch (SecurityException | IllegalArgumentException exception) {
+                finishPendingImage(false, "Izin akses folder tidak dapat disimpan. Pilih folder lagi.");
+                return;
+            }
+            getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+                    .putString(IMAGE_FOLDER_KEY, treeUri.toString())
+                    .apply();
+            if (pendingImage != null) {
+                saveImageToFolder();
+            } else {
+                Toast.makeText(this, "Folder tujuan berhasil dipilih.", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 

@@ -67,6 +67,8 @@
         .btn-install.hidden { display: none !important; }
         .btn-update { background: #176b32; padding: 10px 24px; }
         .btn-update.hidden { display: none !important; }
+        .btn-folder { background: #2563eb; }
+        .btn-folder.hidden { display: none !important; }
         #multiInput { display: none; }
 
         .download-toast {
@@ -125,6 +127,7 @@
 
     <div class="btn-group" id="btnGroup">
         <button class="btn btn-download" id="downloadBtn"><span aria-hidden="true">⬇</span> DOWNLOAD</button>
+        <button class="btn btn-folder hidden" id="folderBtn">📁 Pilih Folder WhatsApp</button>
         <button class="btn btn-install" id="installBtn">📲 Install Aplikasi</button>
         <button class="btn btn-update hidden" id="updateBtn">🔄 Update Aplikasi</button>
     </div>
@@ -180,10 +183,18 @@
         const multiInput = document.getElementById('multiInput');
         const downloadBtn = document.getElementById('downloadBtn');
         const installBtn = document.getElementById('installBtn');
+        const folderBtn = document.getElementById('folderBtn');
         const updateBtn = document.getElementById('updateBtn');
         const layoutButtons = document.querySelectorAll('.layout-btn');
         let overlays = [];
         let deferredPrompt = null;
+        let nativeSavePending = false;
+        let pendingNativeDownloadCounter = 0;
+
+        if (window.CanvasProAndroid) {
+            folderBtn.classList.remove('hidden');
+            folderBtn.addEventListener('click', () => window.CanvasProAndroid.chooseWhatsAppFolder());
+        }
 
         function getImages() {
             return imagesByLayout[layout];
@@ -505,6 +516,17 @@
 
                 const imageData = tempCanvas.toDataURL('image/jpeg', 0.85);
                 const downloadCounter = parseInt(localStorage.getItem('lapsitDownloadCounter') || '0', 10) + 1;
+
+                if (window.CanvasProAndroid) {
+                    if (nativeSavePending) {
+                        showDownloadToast('Penyimpanan gambar sedang berlangsung.');
+                        return;
+                    }
+                    nativeSavePending = true;
+                    pendingNativeDownloadCounter = downloadCounter;
+                    window.CanvasProAndroid.saveImage(imageData, `lapsit_${downloadCounter}.jpg`);
+                    return;
+                }
                 
                 const link = document.createElement('a');
                 link.download = `lapsit_${downloadCounter}.jpg`;
@@ -518,10 +540,20 @@
                 clearImages();
                 showDownloadToast('Download berhasil! Gambar sudah direset.');
             } catch (e) {
+                nativeSavePending = false;
                 console.error('❌ Gagal download:', e);
                 showDownloadToast('Download gagal. Silakan coba lagi.');
             }
         }
+
+        window.onCanvasProSaveResult = function(success, message) {
+            nativeSavePending = false;
+            if (success) {
+                localStorage.setItem('lapsitDownloadCounter', pendingNativeDownloadCounter.toString());
+                clearImages();
+            }
+            showDownloadToast(message);
+        };
 
         function clearImages() {
             getImages().fill(null);
