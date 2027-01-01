@@ -1,4 +1,4 @@
-# CanvasPRO 5.4
+# CanvasPRO 5.5
 
 **Aplikasi Template Cetak Profesional**
 
@@ -11,6 +11,8 @@
 - ✅ PWA Offline Support
 - ✅ APK Android offline
 - ✅ Cloudflare Pages Ready
+
+Saat mengunggah lewat APK, gambar yang didukung dekoder Android akan dinormalisasi ke JPEG sebelum dimuat. Format umum seperti JPG/JPEG, PNG, WEBP, GIF, BMP, dan HEIC/HEIF dicoba; dukungan HEIC/HEIF bergantung pada versi Android dan format lain pada dekoder perangkat.
 
 ## Download APK Android
 

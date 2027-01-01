@@ -3,6 +3,11 @@ package id.sukasada.canvaspro;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,7 +28,10 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Locale;
 
@@ -32,6 +40,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1;
     private static final int CHOOSE_IMAGE_FOLDER_REQUEST = 2;
+    private static final int MAX_UPLOAD_IMAGE_EDGE = 2400;
     private static final String PREFERENCES_NAME = "canvaspro_preferences";
     private static final String IMAGE_FOLDER_KEY = "image_folder_uri";
     private static final String APP_HOST = "appassets.androidplatform.net";
@@ -216,6 +225,128 @@ public class MainActivity extends Activity {
                 saveImageOrChooseFolder();
             });
         }
+
+        @JavascriptInterface
+        public void cleanupUploadedImages() {
+            runOnUiThread(MainActivity.this::cleanupUploadedImages);
+        }
+    }
+
+    private Bitmap decodeSelectedImage(Uri uri) throws IOException {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                ImageDecoder.Source source = ImageDecoder.createSource(getContentResolver(), uri);
+                return ImageDecoder.decodeBitmap(source, (decoder, info, sourceObject) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int width = info.getSize().getWidth();
+                    int height = info.getSize().getHeight();
+                    float scale = Math.min(1f, (float) MAX_UPLOAD_IMAGE_EDGE / Math.max(width, height));
+                    if (scale < 1f) {
+                        decoder.setTargetSize(
+                                Math.max(1, Math.round(width * scale)),
+                                Math.max(1, Math.round(height * scale)));
+                    }
+                });
+            } catch (IOException | RuntimeException exception) {
+                return decodeWithBitmapFactory(uri);
+            }
+        }
+        return decodeWithBitmapFactory(uri);
+    }
+
+    private Bitmap decodeWithBitmapFactory(Uri uri) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                throw new IOException("File gambar tidak dapat dibuka.");
+            }
+            BitmapFactory.decodeStream(input, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return null;
+        }
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 1;
+        while (Math.max(bounds.outWidth / options.inSampleSize, bounds.outHeight / options.inSampleSize)
+                > MAX_UPLOAD_IMAGE_EDGE) {
+            options.inSampleSize *= 2;
+        }
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                throw new IOException("File gambar tidak dapat dibuka.");
+            }
+            return BitmapFactory.decodeStream(input, null, options);
+        }
+    }
+
+    private Uri[] prepareSelectedImages(Uri[] selectedImages) throws IOException {
+        File uploadDirectory = getUploadDirectory();
+        if (!uploadDirectory.exists() && !uploadDirectory.mkdirs()) {
+            throw new IOException("Folder sementara gambar tidak dapat dibuat.");
+        }
+
+        Uri[] preparedImages = new Uri[selectedImages.length];
+        for (int index = 0; index < selectedImages.length; index++) {
+            Uri selectedImage = selectedImages[index];
+            Bitmap bitmap = decodeSelectedImage(selectedImage);
+            if (bitmap == null) {
+                preparedImages[index] = selectedImage;
+                continue;
+            }
+
+            File convertedImage = File.createTempFile("upload-", ".jpg", uploadDirectory);
+            boolean saved = false;
+            Bitmap opaqueBitmap = null;
+            try {
+                Bitmap imageToSave = bitmap;
+                if (bitmap.hasAlpha()) {
+                    opaqueBitmap = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(opaqueBitmap);
+                    canvas.drawColor(Color.WHITE);
+                    canvas.drawBitmap(bitmap, 0, 0, null);
+                    imageToSave = opaqueBitmap;
+                }
+                try (FileOutputStream output = new FileOutputStream(convertedImage)) {
+                    saved = imageToSave.compress(Bitmap.CompressFormat.JPEG, 90, output);
+                    if (!saved) {
+                        throw new IOException("Gambar tidak dapat dikonversi.");
+                    }
+                }
+            } finally {
+                if (opaqueBitmap != null) {
+                    opaqueBitmap.recycle();
+                }
+                bitmap.recycle();
+                if (!saved) {
+                    convertedImage.delete();
+                }
+            }
+            preparedImages[index] = new Uri.Builder()
+                    .scheme("content")
+                    .authority(getPackageName() + ".imagecache")
+                    .appendPath("upload")
+                    .appendPath(convertedImage.getName())
+                    .build();
+        }
+        return preparedImages;
+    }
+
+    private File getUploadDirectory() {
+        return new File(getCacheDir(), "canvaspro-upload");
+    }
+
+    private void cleanupUploadedImages() {
+        File[] files = getUploadDirectory().listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            if (file.isFile() && file.getName().startsWith("upload-") && file.getName().endsWith(".jpg")) {
+                file.delete();
+            }
+        }
     }
 
     private void saveImageOrChooseFolder() {
@@ -292,10 +423,19 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER_REQUEST) {
-            if (fileChooserCallback != null) {
-                fileChooserCallback.onReceiveValue(
-                        resultCode == RESULT_OK && data != null ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null);
-                fileChooserCallback = null;
+            ValueCallback<Uri[]> callback = fileChooserCallback;
+            fileChooserCallback = null;
+            if (callback != null) {
+                Uri[] selectedImages = resultCode == RESULT_OK && data != null
+                        ? WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                        : null;
+                try {
+                    callback.onReceiveValue(selectedImages == null ? null : prepareSelectedImages(selectedImages));
+                } catch (IOException | IllegalArgumentException | SecurityException exception) {
+                    cleanupUploadedImages();
+                    callback.onReceiveValue(null);
+                    Toast.makeText(this, "Gagal memproses gambar yang dipilih.", Toast.LENGTH_SHORT).show();
+                }
             }
             return;
         }

@@ -120,7 +120,7 @@
     </div>
 
     <div class="canvas-wrapper" id="canvasWrapper">
-        <canvas id="mainCanvas" width="2400" height="1080"></canvas>
+        <canvas id="mainCanvas" width="2500" height="1120"></canvas>
     </div>
 
     <input type="file" id="multiInput" accept="image/*" multiple />
@@ -147,16 +147,16 @@
         const ctx = canvas.getContext('2d');
         const canvasWrapper = document.getElementById('canvasWrapper');
 
-        const W = 2400;
-        const H2 = 1080;
-        const H4 = 1785;
-        const H6 = 1785;
+        const W = 2500;
+        const H2 = 1120;
+        const H4 = 1865;
+        const H6 = 1865;
         canvas.width = W;
         canvas.height = H2;
 
         const border = 50;
         const gap = 25;
-        const imgHeight = 700;
+        const imgHeight = 740;
         
         const headerHeight = 250;
         const headerY = 20;
@@ -377,7 +377,7 @@
             ctx.imageSmoothingQuality = 'high';
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(dx, dy, dw, dh);
-            const scale = Math.max(dw / img.width, dh / img.height);
+            const scale = Math.max(dw / img.width, dh / img.height) * 0.9;
             const drawWidth = img.width * scale;
             const drawHeight = img.height * scale;
             const drawX = dx + (dw - drawWidth) / 2;
@@ -593,6 +593,9 @@
             } finally {
                 multiInput.value = '';
                 multiInput.dataset.target = '0';
+                if (window.CanvasProAndroid) {
+                    window.CanvasProAndroid.cleanupUploadedImages();
+                }
             }
         });
 
