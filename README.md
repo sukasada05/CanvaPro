@@ -14,6 +14,8 @@
 
 Saat mengunggah lewat APK, gambar yang didukung dekoder Android akan dinormalisasi ke JPEG sebelum dimuat. Format umum seperti JPG/JPEG, PNG, WEBP, GIF, BMP, dan HEIC/HEIF dicoba; dukungan HEIC/HEIF bergantung pada versi Android dan format lain pada dekoder perangkat.
 
+Kotak gambar dan tinggi kanvas menyesuaikan rasio foto agar foto tampil utuh tanpa ditumpuk, dipotong, atau diberi bidang putih.
+
 ## Download APK Android
 
 Unduh APK terbaru dari halaman [Releases](https://github.com/sukasada05/CanvaPro/releases/latest), lalu instal di perangkat Android. APK menyertakan file aplikasi sehingga dapat digunakan tanpa koneksi internet. Jika ada versi baru, unduh dan instal APK terbaru dari halaman Releases.

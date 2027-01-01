@@ -148,9 +148,7 @@
         const canvasWrapper = document.getElementById('canvasWrapper');
 
         const W = 2500;
-        const H2 = 1120;
-        const H4 = 1865;
-        const H6 = 1865;
+        const H2 = 1100;
         canvas.width = W;
         canvas.height = H2;
 
@@ -200,15 +198,56 @@
             return imagesByLayout[layout];
         }
 
+        function getRowLayout(row, columns) {
+            const firstIndex = row * columns;
+            const lastIndex = Math.min(firstIndex + columns, layout);
+            const slotCount = lastIndex - firstIndex;
+            const availableWidth = W - (border * 2) - (gap * (slotCount - 1));
+            const defaultWidth = (W - (border * 2) - (gap * (columns - 1))) / columns;
+            const defaultAspectRatio = defaultWidth / imgHeight;
+            const aspectRatios = [];
+            let totalAspectRatio = 0;
+            for (let index = firstIndex; index < lastIndex; index++) {
+                const image = getImages()[index];
+                const aspectRatio = image ? image.width / image.height : defaultAspectRatio;
+                aspectRatios.push(aspectRatio);
+                totalAspectRatio += aspectRatio;
+            }
+            const height = availableWidth / totalAspectRatio;
+            return {
+                height,
+                widths: aspectRatios.map((aspectRatio) => aspectRatio * height)
+            };
+        }
+
+        function getCanvasHeight() {
+            const columns = layout === 3 || layout === 6 ? 3 : 2;
+            const rows = Math.ceil(layout / columns);
+            let imagesHeight = 0;
+            for (let row = 0; row < rows; row++) {
+                imagesHeight += getRowLayout(row, columns).height;
+            }
+            return Math.ceil(imgY + imagesHeight + gap * (rows - 1) + border);
+        }
+
         function getSlotPosition(index) {
             const columns = layout === 3 || layout === 6 ? 3 : 2;
-            const imgWidth = (W - (border * 2) - (gap * (columns - 1))) / columns;
             const column = index % columns;
             const row = Math.floor(index / columns);
+            const rowLayout = getRowLayout(row, columns);
+            let y = imgY;
+            for (let previousRow = 0; previousRow < row; previousRow++) {
+                y += getRowLayout(previousRow, columns).height + gap;
+            }
+            let x = border;
+            for (let previousColumn = 0; previousColumn < column; previousColumn++) {
+                x += rowLayout.widths[previousColumn] + gap;
+            }
             return {
-                x: border + column * (imgWidth + gap),
-                y: imgY + row * (imgHeight + gap),
-                width: imgWidth
+                x,
+                y,
+                width: rowLayout.widths[column],
+                height: rowLayout.height
             };
         }
 
@@ -274,7 +313,7 @@
                 overlay.style.left = (position.x / scaleX) + 'px';
                 overlay.style.top = (position.y / scaleY) + 'px';
                 overlay.style.width = (position.width / scaleX) + 'px';
-                overlay.style.height = (imgHeight / scaleY) + 'px';
+                overlay.style.height = (position.height / scaleY) + 'px';
                 overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
 
                 const label = document.createElement('span');
@@ -318,7 +357,7 @@
                 overlay.style.left = (position.x / scaleX) + 'px';
                 overlay.style.top = (position.y / scaleY) + 'px';
                 overlay.style.width = (position.width / scaleX) + 'px';
-                overlay.style.height = (imgHeight / scaleY) + 'px';
+                overlay.style.height = (position.height / scaleY) + 'px';
                 overlay.style.borderRadius = (cornerRadius / scaleX) + 'px';
                 overlay.querySelector('.click-overlay-label').style.display = getImages()[index] ? 'none' : 'block';
             });
@@ -377,12 +416,7 @@
             ctx.imageSmoothingQuality = 'high';
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(dx, dy, dw, dh);
-            const scale = Math.max(dw / img.width, dh / img.height) * 0.9;
-            const drawWidth = img.width * scale;
-            const drawHeight = img.height * scale;
-            const drawX = dx + (dw - drawWidth) / 2;
-            const drawY = dy + (dh - drawHeight) / 2;
-            ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+            ctx.drawImage(img, dx, dy, dw, dh);
             ctx.restore();
         }
 
@@ -426,6 +460,10 @@
             if (isRendering) return;
             isRendering = true;
 
+            const targetHeight = getCanvasHeight();
+            if (canvas.height !== targetHeight) {
+                canvas.height = targetHeight;
+            }
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, W, canvas.height);
 
@@ -453,21 +491,21 @@
             for (let index = 0; index < layout; index++) {
                 const position = getSlotPosition(index);
                 if (getImages()[index]) {
-                    drawImageAdaptive(ctx, getImages()[index], position.x, position.y, position.width, imgHeight);
+                    drawImageAdaptive(ctx, getImages()[index], position.x, position.y, position.width, position.height);
 
                     ctx.strokeStyle = '#000000';
                     ctx.lineWidth = lineWidth;
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     const strokeOffset = lineWidth / 2;
-                    roundRect(ctx, position.x + strokeOffset, position.y + strokeOffset, position.width - lineWidth, imgHeight - lineWidth, cornerRadius);
+                    roundRect(ctx, position.x + strokeOffset, position.y + strokeOffset, position.width - lineWidth, position.height - lineWidth, cornerRadius);
                     ctx.stroke();
                 } else {
                     ctx.save();
-                    roundRect(ctx, position.x, position.y, position.width, imgHeight, cornerRadius);
+                    roundRect(ctx, position.x, position.y, position.width, position.height, cornerRadius);
                     ctx.clip();
                     ctx.fillStyle = '#d9d9d9';
-                    ctx.fillRect(position.x, position.y, position.width, imgHeight);
+                    ctx.fillRect(position.x, position.y, position.width, position.height);
                     ctx.restore();
                 }
             }
@@ -602,7 +640,7 @@
         layoutButtons.forEach((button) => {
             button.addEventListener('click', () => {
                 layout = Number(button.dataset.layout);
-                canvas.height = layout === 2 || layout === 3 ? H2 : (layout === 6 ? H6 : H4);
+                canvas.height = getCanvasHeight();
                 contextTarget = 0;
                 layoutButtons.forEach((layoutButton) => {
                     const isActive = layoutButton === button;
