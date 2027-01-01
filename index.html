@@ -152,19 +152,19 @@
         canvas.width = W;
         canvas.height = H2;
 
-        const border = 50;
-        const gap = 25;
+        const border = 0;
+        const gap = 0;
         const imgHeight = 740;
         
         const headerHeight = 250;
-        const headerY = 20;
+        const headerY = 0;
         const headerX = border;
         const headerW = W - (border * 2);
-        const headerGap = 40;
+        const headerGap = 0;
         
         const imgY = headerY + headerHeight + headerGap;
 
-        const cornerRadius = 12;
+        const cornerRadius = 0;
         const lineWidth = 8;
 
         let imgHeader = null;
@@ -198,56 +198,22 @@
             return imagesByLayout[layout];
         }
 
-        function getRowLayout(row, columns) {
-            const firstIndex = row * columns;
-            const lastIndex = Math.min(firstIndex + columns, layout);
-            const slotCount = lastIndex - firstIndex;
-            const availableWidth = W - (border * 2) - (gap * (slotCount - 1));
-            const defaultWidth = (W - (border * 2) - (gap * (columns - 1))) / columns;
-            const defaultAspectRatio = defaultWidth / imgHeight;
-            const aspectRatios = [];
-            let totalAspectRatio = 0;
-            for (let index = firstIndex; index < lastIndex; index++) {
-                const image = getImages()[index];
-                const aspectRatio = image ? image.width / image.height : defaultAspectRatio;
-                aspectRatios.push(aspectRatio);
-                totalAspectRatio += aspectRatio;
-            }
-            const height = availableWidth / totalAspectRatio;
-            return {
-                height,
-                widths: aspectRatios.map((aspectRatio) => aspectRatio * height)
-            };
-        }
-
         function getCanvasHeight() {
             const columns = layout === 3 || layout === 6 ? 3 : 2;
             const rows = Math.ceil(layout / columns);
-            let imagesHeight = 0;
-            for (let row = 0; row < rows; row++) {
-                imagesHeight += getRowLayout(row, columns).height;
-            }
-            return Math.ceil(imgY + imagesHeight + gap * (rows - 1) + border);
+            return imgY + rows * imgHeight + gap * (rows - 1) + border;
         }
 
         function getSlotPosition(index) {
             const columns = layout === 3 || layout === 6 ? 3 : 2;
+            const imageWidth = (W - (border * 2) - (gap * (columns - 1))) / columns;
             const column = index % columns;
             const row = Math.floor(index / columns);
-            const rowLayout = getRowLayout(row, columns);
-            let y = imgY;
-            for (let previousRow = 0; previousRow < row; previousRow++) {
-                y += getRowLayout(previousRow, columns).height + gap;
-            }
-            let x = border;
-            for (let previousColumn = 0; previousColumn < column; previousColumn++) {
-                x += rowLayout.widths[previousColumn] + gap;
-            }
             return {
-                x,
-                y,
-                width: rowLayout.widths[column],
-                height: rowLayout.height
+                x: border + column * (imageWidth + gap),
+                y: imgY + row * (imgHeight + gap),
+                width: imageWidth,
+                height: imgHeight
             };
         }
 
@@ -416,7 +382,16 @@
             ctx.imageSmoothingQuality = 'high';
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(dx, dy, dw, dh);
-            ctx.drawImage(img, dx, dy, dw, dh);
+            const scale = Math.max(dw / img.width, dh / img.height);
+            const drawWidth = img.width * scale;
+            const drawHeight = img.height * scale;
+            ctx.drawImage(
+                img,
+                dx + (dw - drawWidth) / 2,
+                dy + (dh - drawHeight) / 2,
+                drawWidth,
+                drawHeight
+            );
             ctx.restore();
         }
 
