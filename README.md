@@ -14,7 +14,7 @@
 
 Saat mengunggah lewat APK, gambar yang didukung dekoder Android akan dinormalisasi ke JPEG sebelum dimuat. Format umum seperti JPG/JPEG, PNG, WEBP, GIF, BMP, dan HEIC/HEIF dicoba; dukungan HEIC/HEIF bergantung pada versi Android dan format lain pada dekoder perangkat.
 
-Foto dipotong dari tengah agar memenuhi kotak gambar seragam tanpa bidang kosong.
+Foto dipotong dari tengah agar memenuhi kotak gambar seragam. Bingkai dan celah putih tipis memisahkan foto dari tepi serta satu sama lain.
 
 ## Download APK Android
 
